@@ -148,6 +148,25 @@ t('catches a bundle claiming gated over plaintext', () => {
   ok(v.errors.some(e => /declares seal.gated but the bytes are not Seal ciphertext/.test(e)));
 });
 
+t('gated ciphertext with NO declared packageId warns instead of implying a verified binding', () => {
+  const ct = sealBytes(PKG);
+  // seal block present, but no packageId to check the wire value against
+  const b = bundleFor(ct, { seal: { gated: true } });
+  const v = verifyBundle(b);
+  ok(v.ok, 'bundle is still valid — absence of a declared policy is not a failure');
+  eq(v.seal.policyVerified, false, 'policyVerified must be false, not undefined');
+  ok(v.warnings.some(w => /NOT verified/i.test(w)), 'must warn that the policy binding was not verified');
+  eq(v.seal.packageIdOnWire, PKG, 'still reports what it observed off the wire');
+});
+
+t('gated ciphertext WITH a matching declared packageId is marked verified', () => {
+  const ct = sealBytes(PKG);
+  const v = verifyBundle(bundleFor(ct, { seal: { gated: true, packageId: PKG } }));
+  ok(v.ok);
+  eq(v.seal.policyVerified, true);
+  eq(v.warnings.filter(w => /NOT verified/i.test(w)).length, 0, 'no spurious warning when the policy IS verified');
+});
+
 t('never exposes contents', () => {
   const b = bundleFor(sealBytes(), { seal: { gated: true, packageId: PKG, allowlist: '0xabc', authorized: ['0xdef'] } });
   const v = verifyBundle(b);

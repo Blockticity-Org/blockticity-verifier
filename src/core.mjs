@@ -215,6 +215,17 @@ export function verifyBundle(bundle, opts = {}) {
       verdict.errors.push(
         `Seal policy mismatch — bytes are bound to ${s.packageIdOnWire}, bundle declares ${declaredPkg}`);
     }
+    // Ciphertext with nothing to check it against. The bytes ARE gated, but the bundle
+    // never says to WHICH policy, so "gated" here is an observation about shape, not a
+    // verified binding. Say so rather than let the verdict imply more than was checked.
+    if (s.looksEncrypted && !declaredPkg) {
+      verdict.seal.policyVerified = false;
+      verdict.warnings.push(
+        `certificate is Seal ciphertext bound to ${s.packageIdOnWire}, but the bundle declares ` +
+        `no seal.packageId — the policy binding was NOT verified, only observed off the wire`);
+    } else if (s.looksEncrypted && s.matchesDeclared === true) {
+      verdict.seal.policyVerified = true;
+    }
   }
 
   const anchorsOk = verdict.anchors.length > 0 && verdict.anchors.every(a => a.digestMatches);

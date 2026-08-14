@@ -74,6 +74,8 @@ function fmtVerdict(v) {
     if (v.seal.packageIdOnWire) L.push(`    policy package   ${v.seal.packageIdOnWire}`);
     if (v.seal.policyMatchesDeclared !== null && v.seal.policyMatchesDeclared !== undefined) {
       L.push(`    matches declared ${mark(v.seal.policyMatchesDeclared)}`);
+    } else if (v.seal.policyVerified === false) {
+      L.push(`    policy binding   NOT VERIFIED  — bundle declares no seal.packageId`);
     }
     if (v.seal.allowlist) L.push(`    allowlist        ${v.seal.allowlist}`);
     const auth = v.seal.observedAllowlist?.members ?? v.seal.authorized ?? [];

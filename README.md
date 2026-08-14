@@ -6,7 +6,8 @@ Zero dependencies. Runs offline by default.
 
 ```bash
 git clone https://github.com/Blockticity-Org/blockticity-verifier
-node blockticity-verifier/src/cli.mjs verify certificate-bundle.json
+cd blockticity-verifier
+node src/cli.mjs verify examples/example-bundle.json
 ```
 
 ```
@@ -86,6 +87,9 @@ supply-chain surface.
 
 ## Usage
 
+`btverify` is the installed command name. Until the npm package is published, run it from
+a clone as `node src/cli.mjs` — the arguments are identical.
+
 ```bash
 # verify offline (default)
 btverify verify bundle.json
@@ -105,7 +109,7 @@ btverify bundle --patch <quiltPatchId> --id <certificateId> -o bundle.json
 # also anchor against an ERC-721 token on any EVM chain
 btverify bundle --blob <blobId> \
   --evm-contract 0x7D1955F814f25Ec2065C01B9bFc0AcC29B3f2926 \
-  --evm-token 862911 --evm-chain 28530 -o bundle.json
+  --evm-token <tokenId> --evm-chain 28530 -o bundle.json
 ```
 
 Exit codes: `0` verified · `1` verification failed · `2` usage or runtime error.
