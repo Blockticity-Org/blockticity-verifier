@@ -1,0 +1,34 @@
+{
+  "bundleVersion": "1.0",
+  "generated": "2026-08-10T14:37:03.992Z",
+  "certificate": {
+    "id": "PHASE1-PROOF-0001",
+    "encoding": "base64",
+    "bytes": "AETIyzvlV5HkcQIGh5zvLab3laIm+Vyz52sYTXTR7VYBJVS8GoVCzLvRn3XG6Q5+GYxGu2cElklAuKFV5ez6zGhzfYLt3UEBaGCY8UOSN//582uZxzKWg8IpedIAXCRly4kaywEqdZUBAQCWUoGpjZdLrpmNehmbNympAMkm+VPZoWJoRIDQc1++kXBBxKyhQTugs8KdWnsT68kUHiENXktqG9R4wyc1RxlNRMUehUHdMPGU8nrmQbwJGCUct7iWncntd+/JhqN5JwsBXcN+UezY3HclGFpxipSgxGZ+/VrxZWCBrU03lVXkrFJTz7KE85dvMq9A8qqE1hTG5karT6m9pqKgFuOsHCY4QwCnBZ+VdzliNZYQDXfnck6d+DHQzCQLnbClYYtk8e4ZfkpsoQ8FhCaMRd0BpbkCA5pXiOZ+hDPTBNMs1UJ7O5ZyyHNx2z4j5sJTQTZjjnZsgvU+MVwmYsT0jOiHo+zh1dFedA6Bgvy8zutAA5wvOXqfu7Vxl3tpksDAv+FGQGVMCF5QXVppIyxNDvm+5WqRDUZ7w7vaPEmhXA5dsD86XI0MbHxSS5yo2mNWbB2skLhrqa0W+HwT0DtrBK6jAv2ZcAe8/ggDNSriy6DDLKPkYNiZToWb4dsziREJguIwy8v28IdmwR7xH6v44OdSra9ftQKF04mBK2Kb7L+EzAebrU4vKUHzxqLyl8dePhtFAzsk50jAp0u0ADZH2Mk3aWBoSbcT1DaHsYRDdb501l7E/pnqs2R39ON44tX1ZvR2kNk5mZcYY2I5va1q5Qf2DKRrAOt1m61xFKnL43OmRBq7WdAr5YQbC/jGuIjgh7eeXMRr+w6nY0FXipmynt+NJdYyK/F0mE2j43Wr4ToAf3rdowwJLXoxkZmp8dWyw18SHECohA95nCkoBK3ihXL73GOdBVLJD92SRg234vFD4uj1haJ87TYY518ZqAu1ySFgKlMcSXf0yTEI09wAx9xZmCEK4kNmT0i0g1tdqs5h2kC00FzPWL+r5vSks2dEWhCRvzC2AYexpnzju8t9+hHDpNHLmwMn+E6Ze1Uj/GPrhQLEawDiodKxWZn5nhvX40Tbtm2o1JoC4lRv0g8jR9UVTzlZCv2RQMaBzTTiWnOQq/Lledj85x662Tcb7G7yHwRGy3G7vZ+pEoAbcatFZk0djX1czlk5TweraVrYpkjASo71VH23aVoXI2+IaPMmE4Qq82TWctswdXlTDa8s1F6RnAKB705nwhKRXwEKP7QBAA==",
+    "sha256": "39f0656c7e824b2a1f8c20ad0852ad0f5893a29fd7e68063150e39eb2b4d4827"
+  },
+  "storage": {
+    "network": "walrus-mainnet",
+    "blobId": "u5HxoMCVxfmgocs4mHLMTULKOSxRR3I0fW6IFvMA2ag",
+    "patchId": null,
+    "aggregator": "https://aggregator.walrus-mainnet.walrus.space"
+  },
+  "anchors": [
+    {
+      "chain": "walrus",
+      "network": "mainnet",
+      "kind": "walrus-blob",
+      "reference": "u5HxoMCVxfmgocs4mHLMTULKOSxRR3I0fW6IFvMA2ag",
+      "patchId": null,
+      "committedDigest": "39f0656c7e824b2a1f8c20ad0852ad0f5893a29fd7e68063150e39eb2b4d4827"
+    }
+  ],
+  "seal": {
+    "gated": true,
+    "packageId": "0x44c8cb3be55791e4710206879cef2da6f795a226f95cb3e76b184d74d1ed5601",
+    "allowlist": "0x54bc1a8542ccbbd19f75c6e90e7e198c46bb6704964940b8a155e5ecfacc6873",
+    "authorized": [
+      "0x269ae8b7ee785ef41cba7bd7794415bc46d392d1a24ce53cb9843c5376186578"
+    ]
+  }
+}
