@@ -8,7 +8,7 @@
 
 import { createHash } from 'node:crypto';
 import { verifyBundle, validateBundle, inspectSeal, sha256Hex, BUNDLE_VERSION } from '../src/core.mjs';
-import { digestFromTokenURI } from '../src/chains.mjs';
+import { digestFromTokenURI, tryEndpoints } from '../src/chains.mjs';
 
 let pass = 0, fail = 0;
 const t = (name, fn) => {
@@ -188,6 +188,48 @@ t('REFUSES to treat a pointer URI as a commitment', () => {
     ok(!d.digestible, `${uri} must not be digestible`);
     ok(/commits to a location, not to bytes/.test(d.reason));
   }
+});
+
+/**
+ * Endpoint fallback. Still offline: the transport is injected, so this exercises the
+ * fallback CONTROL FLOW without touching a network.
+ */
+console.log('\nendpoint fallback (online path, tested offline)');
+const ta = async (name, fn) => {
+  try { await fn(); console.log(`  ✓ ${name}`); pass++; }
+  catch (e) { console.log(`  ✗ ${name}\n      ${e.message}`); fail++; }
+};
+
+await ta('falls through a deprecated endpoint to a live one', async () => {
+  const tried = [];
+  const got = await tryEndpoints(['https://sunset.example', 'https://live.example'], async (url) => {
+    tried.push(url);
+    if (url.includes('sunset')) throw new Error('JSON-RPC on public fullnodes has been deprecated');
+    return 'observed';
+  });
+  eq(got, 'observed');
+  eq(tried.length, 2, 'must try the second endpoint after the first fails');
+});
+
+await ta('stops at the first endpoint that answers', async () => {
+  const tried = [];
+  await tryEndpoints(['https://a.example', 'https://b.example'], async (url) => { tried.push(url); return 'ok'; });
+  eq(tried.length, 1);
+});
+
+await ta('names every endpoint when all of them fail', async () => {
+  let err = null;
+  try {
+    await tryEndpoints(['https://a.example', 'https://b.example'],
+      async (url) => { throw new Error('unreachable ' + url); });
+  } catch (e) { err = e; }
+  ok(err, 'must throw when nothing answers — silence is not a pass');
+  ok(/all 2 endpoint\(s\) failed/.test(err.message), err?.message);
+  ok(/a\.example/.test(err.message) && /b\.example/.test(err.message), 'both endpoints must be named');
+});
+
+await ta('a single URL still works unchanged', async () => {
+  eq(await tryEndpoints('https://only.example', async () => 'ok'), 'ok');
 });
 
 console.log(`\n${pass} passed, ${fail} failed\n`);

@@ -18,10 +18,21 @@ import {
 /**
  * Public endpoint defaults. Every one is overridable — a verifier that only works
  * against endpoints WE choose is not independent, which would defeat the purpose.
+ *
+ * Any value may be a single URL or a fallback list tried in order. Sui ships as a list
+ * deliberately: public fullnodes are sunsetting JSON-RPC (Mysten's own already answers
+ * `sui_getObject` with "JSON-RPC on public fullnodes has been deprecated"), so pinning
+ * one host schedules an outage. Migrating this adapter to gRPC/GraphQL is the durable
+ * fix; the list buys time without adding a dependency.
+ *
+ * None of this touches the offline path, which is the point of the offline path.
  */
 export const DEFAULT_ENDPOINTS = {
   walrusAggregator: 'https://aggregator.walrus-mainnet.walrus.space',
-  sui: 'https://sui-rpc.publicnode.com',
+  sui: [
+    'https://sui-rpc.publicnode.com',
+    'https://rpc-mainnet.suiscan.xyz',
+  ],
   evm: {
     28530: 'https://subnets.avax.network/btic/mainnet/rpc', // Blockticity L1
     43114: 'https://api.avax.network/ext/bc/C/rpc',         // Avalanche C-Chain

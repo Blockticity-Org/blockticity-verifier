@@ -12,7 +12,40 @@
 
 const TIMEOUT_MS = 20000;
 
-async function jsonRpc(url, method, params) {
+/** Normalize `url | [url, ...]` into a list. */
+function asList(x) {
+  return (Array.isArray(x) ? x : [x]).filter(Boolean).map(String);
+}
+
+/**
+ * Try each endpoint in order and return the first success.
+ *
+ * Every endpoint here belongs to somebody else, and any of them can be retired. Sui's
+ * public fullnodes have already begun sunsetting JSON-RPC in favour of gRPC/GraphQL, so
+ * a single hardcoded host is not an outage risk, it is a scheduled one. A list means one
+ * operator's decision cannot take the online path down.
+ *
+ * If every endpoint fails we throw with all of them named. The caller turns that into a
+ * warning, never a pass: losing the ability to observe must degrade the claim, not
+ * quietly weaken what the verdict asserts.
+ *
+ * Exported so the fallback can be tested without a network.
+ */
+export async function tryEndpoints(endpoints, attempt) {
+  const urls = asList(endpoints);
+  if (!urls.length) throw new Error('no endpoint configured');
+  const failures = [];
+  for (const url of urls) {
+    try {
+      return await attempt(url);
+    } catch (e) {
+      failures.push(`${url} — ${e.message}`);
+    }
+  }
+  throw new Error(`all ${urls.length} endpoint(s) failed: ${failures.join(' ; ')}`);
+}
+
+async function jsonRpcOne(url, method, params) {
   const r = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -25,6 +58,11 @@ async function jsonRpc(url, method, params) {
   return j.result;
 }
 
+/** JSON-RPC against one endpoint or a fallback list of them. */
+async function jsonRpc(urls, method, params) {
+  return tryEndpoints(urls, url => jsonRpcOne(url, method, params));
+}
+
 /* ------------------------------------------------------------------ Walrus */
 
 /**
@@ -34,15 +72,20 @@ async function jsonRpc(url, method, params) {
  * verification pass once; the ordering below encodes the lesson.
  */
 export async function fetchWalrusBytes(aggregator, { blobId, patchId } = {}) {
-  const base = String(aggregator || 'https://aggregator.walrus-mainnet.walrus.space').replace(/\/$/, '');
-  const url = patchId
-    ? `${base}/v1/blobs/by-quilt-patch-id/${patchId}`
-    : `${base}/v1/blobs/${blobId}`;
   if (!patchId && !blobId) throw new Error('need blobId or patchId');
+  const aggregators = asList(aggregator).length
+    ? asList(aggregator)
+    : ['https://aggregator.walrus-mainnet.walrus.space'];
 
-  const r = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
-  if (!r.ok) throw new Error(`Walrus aggregator ${r.status} for ${patchId ? 'patch ' + patchId : 'blob ' + blobId}`);
-  return Buffer.from(await r.arrayBuffer());
+  return tryEndpoints(aggregators, async (agg) => {
+    const base = agg.replace(/\/$/, '');
+    const url = patchId
+      ? `${base}/v1/blobs/by-quilt-patch-id/${patchId}`
+      : `${base}/v1/blobs/${blobId}`;
+    const r = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+    if (!r.ok) throw new Error(`Walrus aggregator ${r.status} for ${patchId ? 'patch ' + patchId : 'blob ' + blobId}`);
+    return Buffer.from(await r.arrayBuffer());
+  });
 }
 
 /* --------------------------------------------------------------------- EVM */
@@ -63,7 +106,7 @@ function decodeAbiString(hex) {
   return Buffer.from(data, 'hex').toString('utf8');
 }
 
-/** Read ERC-721 tokenURI(tokenId) from any EVM chain. */
+/** Read ERC-721 tokenURI(tokenId) from any EVM chain. `rpcUrl` may be a fallback list. */
 export async function evmTokenURI(rpcUrl, contract, tokenId) {
   const data = SEL_TOKEN_URI + encodeUint256(tokenId);
   const res = await jsonRpc(rpcUrl, 'eth_call', [{ to: contract, data }, 'latest']);
@@ -102,7 +145,10 @@ export function digestFromTokenURI(uri) {
 
 /* --------------------------------------------------------------------- Sui */
 
-/** Fetch a Sui object (used to confirm the Seal policy/allowlist actually exists). */
+/**
+ * Fetch a Sui object (used to confirm the Seal policy/allowlist actually exists).
+ * `rpcUrl` may be a fallback list — see tryEndpoints() on why that matters here.
+ */
 export async function suiGetObject(rpcUrl, objectId) {
   return jsonRpc(rpcUrl, 'sui_getObject', [objectId, { showContent: true, showType: true }]);
 }
