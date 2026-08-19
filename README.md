@@ -81,9 +81,27 @@ node src/cli.mjs verify examples/example-bundle.json
 An npm package (`npx @blockticity/verifier`) is planned; until it is published, use the
 clone above.
 
-Requires Node 20+. No dependencies — `node:crypto` and `fetch` only. Deliberate: a
-verifier nobody can audit is not doing its job, and a small dependency tree is a small
-supply-chain surface.
+Requires Node 20+. No dependencies — `node:crypto`, `fetch` and `node:http2` only.
+Deliberate: a verifier nobody can audit is not doing its job, and a small dependency tree
+is a small supply-chain surface.
+
+### How the online path talks to each chain
+
+| Chain | Transport | Why |
+|---|---|---|
+| Walrus | HTTP aggregator | Public read, no client library needed |
+| EVM (Avalanche, Ethereum, Polygon) | JSON-RPC `eth_call` | One `tokenURI` read; ~20 lines of ABI encoding |
+| Sui | **gRPC**, falling back to **GraphQL** | Sui Foundation disabled JSON-RPC on mainnet full nodes in July 2026 and removes it from the node software in mid-October 2026 |
+
+The Sui adapter (`src/sui.mjs`) speaks gRPC directly over `node:http2` with a hand-rolled
+protobuf codec, because the entire requirement is one `GetObject` call to read the Seal
+allowlist. Roughly 200 lines against an SDK's transitive dependency tree, which matters
+when the point of the tool is that a stranger can audit it.
+
+GraphQL sits behind gRPC as a fallback, and the distinction is the design: a list of
+*hosts* survives one operator going away, but only a second *protocol* survives a method
+being withdrawn. The verdict records which transport was used
+(`seal.observedAllowlist.via`) so any result can be reproduced.
 
 ## Usage
 

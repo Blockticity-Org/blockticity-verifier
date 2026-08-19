@@ -1,6 +1,6 @@
 {
   "name": "@blockticity/verifier",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Open-source multi-chain verifier for Certificates of Authenticity. Verifies tamper-evidence offline, with no network calls and no dependencies.",
   "license": "Apache-2.0",
   "type": "module",
@@ -8,12 +8,19 @@
   "exports": {
     ".": "./src/core.mjs",
     "./online": "./src/online.mjs",
-    "./chains": "./src/chains.mjs"
+    "./chains": "./src/chains.mjs",
+    "./sui": "./src/sui.mjs"
   },
   "bin": {
     "btverify": "./src/cli.mjs"
   },
-  "files": ["src", "SPEC.md", "README.md", "LICENSE", "NOTICE"],
+  "files": [
+    "src",
+    "SPEC.md",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
   "engines": {
     "node": ">=20"
   },
@@ -22,8 +29,16 @@
   },
   "dependencies": {},
   "keywords": [
-    "verification", "provenance", "supply-chain", "tamper-evident",
-    "walrus", "sui", "seal", "avalanche", "coa", "astm-d8558"
+    "verification",
+    "provenance",
+    "supply-chain",
+    "tamper-evident",
+    "walrus",
+    "sui",
+    "seal",
+    "avalanche",
+    "coa",
+    "astm-d8558"
   ],
   "repository": {
     "type": "git",

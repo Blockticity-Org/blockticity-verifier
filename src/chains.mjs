@@ -20,10 +20,14 @@ function asList(x) {
 /**
  * Try each endpoint in order and return the first success.
  *
- * Every endpoint here belongs to somebody else, and any of them can be retired. Sui's
- * public fullnodes have already begun sunsetting JSON-RPC in favour of gRPC/GraphQL, so
- * a single hardcoded host is not an outage risk, it is a scheduled one. A list means one
- * operator's decision cannot take the online path down.
+ * Every endpoint here belongs to somebody else, and any of them can be retired, so a
+ * single hardcoded host is an unnecessary outage risk.
+ *
+ * Know what this does and does not buy. A list of hosts survives one operator going
+ * away. It does not survive a *protocol* being withdrawn, because then every host on the
+ * list fails at once for the same reason. That is why the Sui adapter moved to gRPC
+ * instead of growing a longer list of JSON-RPC hosts (see sui.mjs), and why the fallback
+ * there is a different protocol rather than another address.
  *
  * If every endpoint fails we throw with all of them named. The caller turns that into a
  * warning, never a pass: losing the ability to observe must degrade the claim, not
@@ -146,27 +150,11 @@ export function digestFromTokenURI(uri) {
 /* --------------------------------------------------------------------- Sui */
 
 /**
- * Fetch a Sui object (used to confirm the Seal policy/allowlist actually exists).
- * `rpcUrl` may be a fallback list — see tryEndpoints() on why that matters here.
+ * Sui reads live in `sui.mjs`, on gRPC with a GraphQL second opinion.
+ *
+ * They used to live here, on JSON-RPC with a list of fallback hosts. That was wrong in a
+ * way worth recording: JSON-RPC is being removed from the node software itself in
+ * mid-October 2026, so no length of host list survives it. Re-exported here so the
+ * adapter surface stays in one place for anyone reading top-down.
  */
-export async function suiGetObject(rpcUrl, objectId) {
-  return jsonRpc(rpcUrl, 'sui_getObject', [objectId, { showContent: true, showType: true }]);
-}
-
-/**
- * Read the on-chain Seal allowlist membership.
- * Reports WHO may decrypt. Never touches contents — that is the whole point of being
- * able to publish this: authorization is public, the certificate stays sealed.
- */
-export async function suiAllowlistMembers(rpcUrl, allowlistId) {
-  const res = await suiGetObject(rpcUrl, allowlistId);
-  const fields = res?.data?.content?.fields;
-  if (!fields) throw new Error(`allowlist ${allowlistId} not found or has no readable content`);
-  const list = fields.list ?? fields.members ?? [];
-  return {
-    id: allowlistId,
-    name: fields.name ?? null,
-    members: Array.isArray(list) ? list : [],
-    type: res?.data?.type ?? null,
-  };
-}
+export { suiGetObject, suiAllowlistMembers, SUI_DEFAULTS } from './sui.mjs';

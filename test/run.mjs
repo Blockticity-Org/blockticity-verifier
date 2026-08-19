@@ -9,6 +9,7 @@
 import { createHash } from 'node:crypto';
 import { verifyBundle, validateBundle, inspectSeal, sha256Hex, BUNDLE_VERSION } from '../src/core.mjs';
 import { digestFromTokenURI, tryEndpoints } from '../src/chains.mjs';
+import { suiGetObject, SUI_DEFAULTS, _internals as suiInternals } from '../src/sui.mjs';
 
 let pass = 0, fail = 0;
 const t = (name, fn) => {
@@ -230,6 +231,90 @@ await ta('names every endpoint when all of them fail', async () => {
 
 await ta('a single URL still works unchanged', async () => {
   eq(await tryEndpoints('https://only.example', async () => 'ok'), 'ok');
+});
+
+/* ------------------------------------------------------------------------ */
+/* The Sui protobuf codec. Hand-rolled bytes deserve tests that do not need a
+ * network: these build a google.protobuf.Value by hand and read it back, so the
+ * decoder is exercised the same way in an air-gapped environment as online.    */
+
+console.log('\nsui — protobuf codec (offline)');
+
+const { decodeMessage, decodeValue, varint, lenDelim, pstr, normalizeEndpoints } = suiInternals;
+
+/** Encode a JS value as google.protobuf.Value, so we can round-trip the decoder. */
+function encodeValue(v) {
+  if (v === null) return Buffer.concat([varint((1 << 3) | 0), varint(0)]);
+  if (typeof v === 'string') return pstr(3, v);
+  if (typeof v === 'boolean') return Buffer.concat([varint((4 << 3) | 0), varint(v ? 1 : 0)]);
+  if (Array.isArray(v)) {
+    return lenDelim(6, Buffer.concat(v.map(x => lenDelim(1, encodeValue(x)))));
+  }
+  if (typeof v === 'object') {
+    const entries = Object.entries(v).map(([k, val]) =>
+      lenDelim(1, Buffer.concat([pstr(1, k), lenDelim(2, encodeValue(val))])));
+    return lenDelim(5, Buffer.concat(entries));
+  }
+  throw new Error('unsupported test value');
+}
+
+t('round-trips a Move struct shaped like a Seal allowlist', () => {
+  const shape = { id: '0x54bc', name: 'blockticity-coa-mainnet', list: ['0x269a', '0xdead'] };
+  const decoded = decodeValue(encodeValue(shape));
+  eq(decoded.name, shape.name);
+  eq(decoded.id, shape.id);
+  eq(decoded.list.length, 2);
+  eq(decoded.list[0], '0x269a');
+});
+
+t('round-trips nested and empty structures', () => {
+  const decoded = decodeValue(encodeValue({ list: [], nested: { gated: true, note: null } }));
+  eq(decoded.list.length, 0);
+  eq(decoded.nested.gated, true);
+  eq(decoded.nested.note, null);
+});
+
+t('carries unknown fields instead of rejecting them', () => {
+  // A field number we have never heard of, added by a future server version.
+  const msg = Buffer.concat([pstr(2, '0x54bc'), pstr(9999, 'something new')]);
+  const fields = decodeMessage(msg);
+  eq(fields[2][0].value.toString('utf8'), '0x54bc');
+  ok(fields[9999], 'an unknown field must be carried, not fatal');
+});
+
+t('refuses truncated protobuf rather than guessing', () => {
+  let threw = false;
+  try { decodeMessage(Buffer.from([0x0a, 0x40, 0x01])); } catch { threw = true; }
+  ok(threw, 'a truncated message must throw, never decode to a partial pass');
+});
+
+console.log('\nsui — endpoint configuration');
+
+t('defaults put gRPC first and keep GraphQL as a second protocol', () => {
+  ok(SUI_DEFAULTS.grpc.length >= 1, 'must ship a gRPC endpoint');
+  ok(SUI_DEFAULTS.graphql.length >= 1, 'must ship an independent fallback protocol');
+});
+
+t('no default Sui endpoint speaks JSON-RPC any more', () => {
+  const all = [...SUI_DEFAULTS.grpc, ...SUI_DEFAULTS.graphql].join(' ');
+  ok(!/publicnode|suiscan/.test(all), 'the retired JSON-RPC hosts must be gone');
+});
+
+t('a bare string or list is still accepted as gRPC endpoints', () => {
+  eq(normalizeEndpoints('https://node.example').grpc[0], 'https://node.example');
+  eq(normalizeEndpoints(['https://a.example']).grpc.length, 1);
+  eq(normalizeEndpoints(undefined).grpc[0], SUI_DEFAULTS.grpc[0]);
+});
+
+await ta('names every transport when all of them fail', async () => {
+  let err = null;
+  try {
+    await suiGetObject({ grpc: ['https://nope.invalid'], graphql: ['https://also-nope.invalid'] },
+      '0x54bc', { timeoutMs: 2000 });
+  } catch (e) { err = e; }
+  ok(err, 'must throw when nothing answers');
+  ok(/nope\.invalid/.test(err.message) && /also-nope\.invalid/.test(err.message),
+     `both transports must be named, got: ${err?.message}`);
 });
 
 console.log(`\n${pass} passed, ${fail} failed\n`);

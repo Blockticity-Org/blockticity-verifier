@@ -11,28 +11,27 @@
  */
 
 import { verifyBundle, sha256Hex, BUNDLE_VERSION } from './core.mjs';
-import {
-  fetchWalrusBytes, evmTokenURI, digestFromTokenURI, suiAllowlistMembers,
-} from './chains.mjs';
+import { fetchWalrusBytes, evmTokenURI, digestFromTokenURI } from './chains.mjs';
+import { suiAllowlistMembers, SUI_DEFAULTS } from './sui.mjs';
 
 /**
  * Public endpoint defaults. Every one is overridable — a verifier that only works
  * against endpoints WE choose is not independent, which would defeat the purpose.
  *
- * Any value may be a single URL or a fallback list tried in order. Sui ships as a list
- * deliberately: public fullnodes are sunsetting JSON-RPC (Mysten's own already answers
- * `sui_getObject` with "JSON-RPC on public fullnodes has been deprecated"), so pinning
- * one host schedules an outage. Migrating this adapter to gRPC/GraphQL is the durable
- * fix; the list buys time without adding a dependency.
+ * EVM and Walrus values may be a single URL or a fallback list tried in order.
+ *
+ * Sui is a different shape on purpose: `{ grpc, graphql }`, tried in that order. Sui
+ * Foundation disabled JSON-RPC on mainnet full nodes in July 2026 and removes it from the
+ * node software entirely in mid-October 2026, so the old JSON-RPC host list was not
+ * redundancy, it was several hosts sharing one expiry date. gRPC is the like-for-like
+ * replacement; GraphQL is kept behind it as a genuinely independent second protocol. See
+ * sui.mjs — still no dependencies.
  *
  * None of this touches the offline path, which is the point of the offline path.
  */
 export const DEFAULT_ENDPOINTS = {
   walrusAggregator: 'https://aggregator.walrus-mainnet.walrus.space',
-  sui: [
-    'https://sui-rpc.publicnode.com',
-    'https://rpc-mainnet.suiscan.xyz',
-  ],
+  sui: SUI_DEFAULTS,
   evm: {
     28530: 'https://subnets.avax.network/btic/mainnet/rpc', // Blockticity L1
     43114: 'https://api.avax.network/ext/bc/C/rpc',         // Avalanche C-Chain
@@ -112,7 +111,9 @@ export async function verifyOnline(bundle, endpoints = DEFAULT_ENDPOINTS) {
     if (seal.error) {
       verdict.warnings.push(`could not read the Seal allowlist on-chain — ${seal.error}`);
     } else {
-      verdict.seal.observedAllowlist = { name: seal.name, members: seal.members };
+      // Record HOW it was observed. A reader who cannot tell which transport produced a
+      // result cannot judge how much to trust it, or reproduce it.
+      verdict.seal.observedAllowlist = { name: seal.name, members: seal.members, via: seal.transport };
       const declared = (verdict.seal.authorized || []).map(s => String(s).toLowerCase());
       const onChain = (seal.members || []).map(s => String(s).toLowerCase());
       const missing = declared.filter(d => !onChain.includes(d));
